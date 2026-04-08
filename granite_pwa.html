@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="default"/>
+<meta name="apple-mobile-web-app-title" content="Granite App"/>
+<title>Granite & Marble</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:#f0f2f5;min-height:100vh;}
+.header{background:linear-gradient(135deg,#1565c0,#1976d2);color:white;padding:14px 16px;display:flex;justify-content:space-between;align-items:center;}
+.header h1{font-size:18px;font-weight:700;}
+.header p{font-size:11px;opacity:.8;margin-top:2px;}
+.hbtns{display:flex;gap:6px;}
+.hbtn{background:rgba(255,255,255,.2);color:white;border:none;border-radius:8px;padding:7px 10px;font-size:12px;font-weight:600;cursor:pointer;}
+.hbtn.white{background:white;color:#1976d2;}
+.tabs{display:flex;gap:8px;padding:12px 16px;background:white;border-bottom:1px solid #eee;}
+.tab{padding:6px 16px;border-radius:20px;border:none;font-size:13px;font-weight:600;cursor:pointer;background:#eee;color:#555;}
+.tab.active{background:#1976d2;color:white;}
+.card{background:white;border-radius:12px;margin:12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+.form-grid.three{grid-template-columns:1fr 1fr 1fr;}
+label{font-size:11px;color:#888;display:block;margin-bottom:4px;font-weight:600;}
+input,select{width:100%;border:1.5px solid #e0e0e0;border-radius:8px;padding:8px 10px;font-size:14px;outline:none;background:white;}
+input:focus,select:focus{border-color:#1976d2;}
+.table-wrap{background:white;border-radius:12px;margin:0 12px;overflow:hidden;box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.table-head{display:grid;grid-template-columns:36px 1fr 1fr 90px;background:#1976d2;color:white;padding:9px 12px;font-size:13px;font-weight:700;gap:6px;}
+.table-row{display:grid;grid-template-columns:36px 1fr 1fr 90px;padding:7px 12px;gap:6px;border-bottom:1px solid #f0f0f0;align-items:center;}
+.table-row:nth-child(even){background:#fafafa;}
+.row-num{font-size:12px;color:#aaa;text-align:center;}
+.row-area{font-size:13px;font-weight:700;color:#1976d2;text-align:right;}
+.table-row input{border:1.5px solid #e0e0e0;border-radius:6px;padding:5px 8px;font-size:13px;text-align:center;}
+.total-row{display:grid;grid-template-columns:36px 1fr 1fr 90px;padding:10px 12px;gap:6px;background:#e3f2fd;align-items:center;}
+.total-label{font-weight:700;font-size:14px;color:#1565c0;}
+.total-val{font-weight:700;font-size:14px;color:#1565c0;text-align:right;}
+.btn-row{display:flex;gap:8px;margin:12px;}
+.btn{border:none;border-radius:10px;padding:12px;font-size:14px;font-weight:700;cursor:pointer;flex:1;}
+.btn-blue{background:#1976d2;color:white;}
+.btn-green{background:#43a047;color:white;flex:0 0 auto;padding:12px 16px;}
+.summary{background:white;border-radius:12px;margin:12px;padding:14px;box-shadow:0 1px 4px rgba(0,0,0,.08);display:flex;justify-content:space-between;align-items:center;}
+.sum-right{text-align:right;}
+.sum-total{font-size:26px;font-weight:700;color:#1976d2;}
+.sum-unit{font-size:12px;color:#aaa;}
+
+/* LIST VIEW */
+.list-wrap{padding:12px;}
+.sheet-card{background:white;border-radius:12px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08);cursor:pointer;border:2px solid transparent;}
+.sheet-card.active{border-color:#1976d2;}
+.sheet-name{font-size:15px;font-weight:700;}
+.sheet-meta{font-size:12px;color:#888;margin-top:3px;}
+.sheet-total{font-size:13px;font-weight:700;color:#1976d2;margin-top:2px;}
+.badge{background:#e3f2fd;color:#1976d2;border-radius:10px;padding:2px 8px;font-size:11px;margin-left:6px;}
+.del-btn{background:#ff5252;color:white;border:none;border-radius:8px;padding:8px 12px;cursor:pointer;font-size:13px;}
+.empty{text-align:center;color:#bbb;padding:40px;font-size:15px;}
+</style>
+</head>
+<body>
+
+<div id="app"></div>
+
+<script>
+// ── STATE ──
+let state = {
+  view: 'editor', // 'editor' | 'list'
+  sheets: [],
+  currentId: null
+};
+
+const UNITS = ['Feet','Inch','Meter','CM','MM'];
+const AREA_UNITS = ['sq feet (ft²)','sq meter (m²)','sq inch (in²)','sq cm (cm²)'];
+
+function uid(){ return Date.now() + Math.random(); }
+function emptyRow(){ return {id: uid(), l:'', b:''}; }
+function newSheet(){
+  return {
+    id: uid(),
+    sheetName:'', party:'',
+    date: new Date().toISOString().split('T')[0],
+    tab:'Granite', globalUnit:'Feet', areaUnit:'sq feet (ft²)',
+    rows:[emptyRow(),emptyRow(),emptyRow()]
+  };
+}
+
+// ── STORAGE ──
+function saveAll(){
+  localStorage.setItem('gm_sheets', JSON.stringify(state.sheets));
+  localStorage.setItem('gm_current', state.currentId);
+}
+function loadAll(){
+  try {
+    const s = localStorage.getItem('gm_sheets');
+    const c = localStorage.getItem('gm_current');
+    if(s) state.sheets = JSON.parse(s);
+    if(c) state.currentId = parseFloat(c);
+  } catch(e){}
+  if(!state.sheets.length){
+    const s = newSheet();
+    state.sheets = [s];
+    state.currentId = s.id;
+  }
+  if(!state.currentId) state.currentId = state.sheets[0].id;
+}
+
+// ── MATH ──
+function toFeet(v, u){
+  v = parseFloat(v)||0;
+  if(u==='Feet') return v;
+  if(u==='Inch') return v/12;
+  if(u==='Meter') return v*3.28084;
+  if(u==='CM') return v/30.48;
+  if(u==='MM') return v/304.8;
+  return v;
+}
+function fromSqFeet(sf, au){
+  if(au==='sq feet (ft²)') return sf;
+  if(au==='sq meter (m²)') return sf*0.092903;
+  if(au==='sq inch (in²)') return sf*144;
+  if(au==='sq cm (cm²)') return sf*929.03;
+  return sf;
+}
+function getArea(row, sheet){
+  return fromSqFeet(toFeet(row.l, sheet.globalUnit) * toFeet(row.b, sheet.globalUnit), sheet.areaUnit);
+}
+function getTotal(sheet){
+  return sheet.rows.reduce((s,r)=>s+getArea(r,sheet),0);
+}
+
+// ── RENDER ──
+function render(){
+  document.getElementById('app').innerHTML = state.view==='list' ? renderList() : renderEditor();
+  bindEvents();
+}
+
+function renderList(){
+  const cards = state.sheets.length ? state.sheets.map(s=>`
+    <div class="sheet-card ${s.id===state.currentId?'active':''}" onclick="openSheet(${s.id})">
+      <div>
+        <div class="sheet-name">${s.sheetName||'Untitled'}<span class="badge">${s.tab}</span></div>
+        <div class="sheet-meta">Party: ${s.party||'—'} | Date: ${s.date} | Rows: ${s.rows.length}</div>
+        <div class="sheet-total">Total: ${getTotal(s).toFixed(3)} ${s.areaUnit}</div>
+      </div>
+      <button class="del-btn" onclick="event.stopPropagation();delSheet(${s.id})">🗑️</button>
+    </div>`).join('') : '<div class="empty">No sheets saved yet</div>';
+
+  return `
+    <div class="header">
+      <div><h1>📋 Saved Sheets</h1><p>${state.sheets.length} sheets</p></div>
+      <div class="hbtns">
+        <button class="hbtn" onclick="createSheet()">+ New</button>
+        <button class="hbtn white" onclick="goEditor()">✏️ Editor</button>
+      </div>
+    </div>
+    <div class="list-wrap">${cards}</div>`;
+}
+
+function renderEditor(){
+  const s = state.sheets.find(x=>x.id===state.currentId);
+  if(!s) return '';
+  const total = getTotal(s);
+
+  const tabsHTML = ['Granite','Marble','Block'].map(t=>
+    `<button class="tab ${s.tab===t?'active':''}" onclick="setTab('${t}')">${t}</button>`).join('');
+
+  const unitOpts = UNITS.map(u=>`<option ${s.globalUnit===u?'selected':''}>${u}</option>`).join('');
+  const areaOpts = AREA_UNITS.map(u=>`<option ${s.areaUnit===u?'selected':''}>${u}</option>`).join('');
+
+  const rowsHTML = s.rows.map((r,i)=>`
+    <div class="table-row">
+      <div class="row-num">${i+1}</div>
+      <input type="number" min="0" placeholder="0" value="${r.l}" onchange="updateRow(${r.id},'l',this.value)" oninput="updateRow(${r.id},'l',this.value)"/>
+      <input type="number" min="0" placeholder="0" value="${r.b}" onchange="updateRow(${r.id},'b',this.value)" oninput="updateRow(${r.id},'b',this.value)"/>
+      <div class="row-area">${getArea(r,s)>0?getArea(r,s).toFixed(3):'-'}</div>
+    </div>`).join('');
+
+  return `
+    <div class="header">
+      <div><h1>🪨 Granite & Marble</h1><p>Measurement Sheet</p></div>
+      <div class="hbtns">
+        <button class="hbtn" onclick="goList()">📋 (${state.sheets.length})</button>
+        <button class="hbtn" onclick="createSheet()">+ New</button>
+        <button class="hbtn white" onclick="sharePDF()">📄 PDF</button>
+      </div>
+    </div>
+    <div class="tabs">${tabsHTML}</div>
+    <div class="card">
+      <div class="form-grid three">
+        <div><label>Granite Name</label><input value="${s.sheetName}" oninput="updateField('sheetName',this.value)" placeholder="Granite Name"/></div>
+        <div><label>Party Name</label><input value="${s.party}" oninput="updateField('party',this.value)" placeholder="Party Name"/></div>
+        <div><label>Date</label><input type="date" value="${s.date}" onchange="updateField('date',this.value)"/></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="form-grid">
+        <div><label>Measurement Unit</label><select onchange="updateField('globalUnit',this.value)">${unitOpts}</select></div>
+        <div><label>Area Unit</label><select onchange="updateField('areaUnit',this.value)">${areaOpts}</select></div>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <div class="table-head"><div>#</div><div>Length</div><div>Breadth</div><div style="text-align:right">Area</div></div>
+      ${rowsHTML}
+      <div class="total-row">
+        <div></div><div class="total-label">TOTAL</div><div></div>
+        <div class="total-val">${total.toFixed(3)}<div style="font-size:10px;font-weight:400">${s.areaUnit}</div></div>
+      </div>
+    </div>
+    <div class="btn-row">
+      <button class="btn btn-blue" onclick="addRow()">+ Add Row</button>
+      <button class="btn btn-green" onclick="copyLastRow()">⧉ Copy Last</button>
+    </div>
+    <div class="summary">
+      <div>
+        <div style="font-size:12px;color:#888">Granite: <b>${s.sheetName||'—'}</b> | <b>${s.tab}</b></div>
+        <div style="font-size:12px;color:#888">Party: <b>${s.party||'—'}</b></div>
+        <div style="font-size:12px;color:#888">Rows: <b>${s.rows.length}</b></div>
+      </div>
+      <div class="sum-right">
+        <div class="sum-unit">Total Area</div>
+        <div class="sum-total">${total.toFixed(3)}</div>
+        <div class="sum-unit">${s.areaUnit}</div>
+      </div>
+    </div>`;
+}
+
+// ── ACTIONS ──
+function bindEvents(){}
+
+function getCurrent(){ return state.sheets.find(x=>x.id===state.currentId); }
+
+function updateField(field, val){
+  const s = getCurrent(); if(!s) return;
+  s[field] = val; saveAll();
+  if(field==='globalUnit'||field==='areaUnit') render();
+}
+
+function setTab(t){ const s=getCurrent(); if(!s) return; s.tab=t; saveAll(); render(); }
+
+function updateRow(id, field, val){
+  const s = getCurrent(); if(!s) return;
+  const r = s.rows.find(x=>x.id===id); if(!r) return;
+  r[field] = val; saveAll();
+  // update only area cells without full re-render
+  s.rows.forEach((row,i)=>{
+    const cells = document.querySelectorAll('.table-row');
+    if(cells[i]){
+      const area = getArea(row, s);
+      cells[i].querySelector('.row-area').textContent = area>0?area.toFixed(3):'-';
+    }
+  });
+  const total = getTotal(s);
+  const tv = document.querySelector('.total-val');
+  if(tv) tv.innerHTML = `${total.toFixed(3)}<div style="font-size:10px;font-weight:400">${s.areaUnit}</div>`;
+  const st = document.querySelector('.sum-total');
+  if(st) st.textContent = total.toFixed(3);
+}
+
+function addRow(){ const s=getCurrent(); if(!s) return; s.rows.push(emptyRow()); saveAll(); render(); }
+
+function copyLastRow(){
+  const s=getCurrent(); if(!s) return;
+  const lastFilled = [...s.rows].reverse().find(r=>r.l||r.b);
+  if(!lastFilled) return;
+  const firstBlank = s.rows.find(r=>!r.l&&!r.b);
+  if(firstBlank){ firstBlank.l=lastFilled.l; firstBlank.b=lastFilled.b; }
+  else { s.rows.push({...lastFilled, id:uid()}); }
+  saveAll(); render();
+}
+
+function createSheet(){
+  const s = newSheet();
+  state.sheets.unshift(s);
+  state.currentId = s.id;
+  state.view = 'editor';
+  saveAll(); render();
+}
+
+function openSheet(id){ state.currentId=id; state.view='editor'; saveAll(); render(); }
+function goList(){ state.view='list'; render(); }
+function goEditor(){ state.view='editor'; render(); }
+
+function delSheet(id){
+  if(!confirm('Delete this sheet?')) return;
+  state.sheets = state.sheets.filter(s=>s.id!==id);
+  if(state.currentId===id) state.currentId = state.sheets.length ? state.sheets[0].id : null;
+  if(!state.sheets.length){ const s=newSheet(); state.sheets=[s]; state.currentId=s.id; }
+  saveAll(); render();
+}
+
+function sharePDF(){
+  const s = getCurrent(); if(!s) return;
+  const total = getTotal(s);
+  const rowsHTML = s.rows.map((r,i)=>`
+    <tr style="background:${i%2===0?'#f9f9f9':'white'}">
+      <td>${i+1}</td><td>${r.l||'-'}</td><td>${r.b||'-'}</td>
+      <td style="color:#1976d2;font-weight:bold">${getArea(r,s)>0?getArea(r,s).toFixed(3):'-'}</td>
+    </tr>`).join('');
+  const html=`<!DOCTYPE html><html><head><title>${s.sheetName||'Sheet'}</title>
+  <style>body{font-family:sans-serif;padding:20px}h2{color:#1976d2}table{width:100%;border-collapse:collapse}th{background:#1976d2;color:white;padding:8px;border:1px solid #ddd}td{padding:7px;border:1px solid #ddd;text-align:center}.tot{background:#e3f2fd;font-weight:bold}</style>
+  </head><body>
+  <h2>🪨 Granite & Marble Measurement Sheet</h2>
+  <p><b>Granite:</b> ${s.sheetName||'—'} &nbsp;|&nbsp; <b>Type:</b> ${s.tab} &nbsp;|&nbsp; <b>Party:</b> ${s.party||'—'} &nbsp;|&nbsp; <b>Date:</b> ${s.date}</p>
+  <p><b>Unit:</b> ${s.globalUnit} &nbsp;|&nbsp; <b>Area Unit:</b> ${s.areaUnit}</p>
+  <table><thead><tr><th>#</th><th>Length (${s.globalUnit})</th><th>Breadth (${s.globalUnit})</th><th>Area (${s.areaUnit})</th></tr></thead>
+  <tbody>${rowsHTML}
+  <tr class="tot"><td colspan="3" style="text-align:right;padding:8px">TOTAL</td><td style="color:#1976d2">${total.toFixed(3)} ${s.areaUnit}</td></tr>
+  </tbody></table>
+  <script>window.onload=()=>window.print()<\/script></body></html>`;
+  const blob=new Blob([html],{type:'text/html'});
+  window.open(URL.createObjectURL(blob),'_blank');
+}
+
+// ── INIT ──
+loadAll();
+render();
+</script>
+</body>
+</html>
